@@ -60,29 +60,36 @@ struct Line {
 };
 
 struct PingPongDelay {
-	Line l, r;
+	Line c, l, r;
 	double sr = 44100.0;
 	float time = -1.0f;  // smoothed delay in samples
-	float lpL = 0.0f, lpR = 0.0f;
+	float lpC = 0.0f, lpL = 0.0f, lpR = 0.0f;
 	void prepare(double sampleRate, double maxSeconds) {
 		sr = sampleRate;
+		c.prepare(int(sampleRate * maxSeconds) + 4);
 		l.prepare(int(sampleRate * maxSeconds) + 4);
 		r.prepare(int(sampleRate * maxSeconds) + 4);
 		reset();
 	}
-	void reset() { l.reset(); r.reset(); time = -1.0f; lpL = lpR = 0.0f; }
-	// The mono sum goes into the left line; each line feeds the other, so echoes alternate L, R, L...
+	void reset() { c.reset(); l.reset(); r.reset(); time = -1.0f; lpC = lpL = lpR = 0.0f; }
+	// The mono sum goes through a first line that plays in the centre (-3 dB each side, about as loud
+	// as one echo panned hard), which feeds the left line; the left and right lines feed each other.
+	// Echoes: centre at one division, then left, right, left... at feedback, feedback^2, ...
+	// (2026-11-23: before, the sum went straight into the left line, so the first and loudest echo was
+	// hard left and the right side only got echoes of echoes: -6.5 dB at 50 % feedback, nothing at 0.)
 	void process(float& outL, float& outR, float targetSamples, float fb, float toneCoef, float mix) {
 		if (time < 0.0f) time = targetSamples;
 		time += (targetSamples - time) * 0.0005f;  // glide to a new time (tempo/division change) instead of jumping
-		const float dl = l.read(time), dr = r.read(time);
+		const float dc = c.read(time), dl = l.read(time), dr = r.read(time);
+		lpC += toneCoef * (dc - lpC);
 		lpL += toneCoef * (dl - lpL);
 		lpR += toneCoef * (dr - lpR);
-		const float in = 0.5f * (outL + outR);
-		l.write(in + fb * lpR);
+		c.write(0.5f * (outL + outR));
+		l.write(fb * (lpC + lpR));
 		r.write(fb * lpL);
-		outL += mix * dl;
-		outR += mix * dr;
+		const float centre = 0.70710678f * dc;
+		outL += mix * (centre + dl);
+		outR += mix * (centre + dr);
 	}
 };
 

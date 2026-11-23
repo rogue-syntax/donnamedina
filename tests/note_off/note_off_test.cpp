@@ -2788,14 +2788,15 @@ int main(int argc, char** argv) {
 			o.params = params;
 			o.captureL = &L;
 			o.captureR = &R;
-			render({"fx", 1.0, 0.1}, blip, 1.4, o);
+			render({"fx", 1.0, 0.1}, blip, 1.7, o);
 		};
 		std::vector<float> l0, r0, l1, r1;
 		renderFx({}, l0, r0);
 		renderFx({{0.0, {DLY_FDBK, 0.9}}, {0.0, {CHO_DEPTH, 1.0}}, {0.0, {CHO_RATE, 1.0}}, {0.0, {DLY_TIME, 0.0}}}, l1, r1);
 		check("mixes at 0: no change (bit exact)", l0 == l1 && r0 == r1, (l0 == l1 && r0 == r1) ? "identical" : "differs");
 
-		// delay 1/4 at 120 BPM = 0.5 s, mix 100 %, feedback 50 %: echoes left at +0.5 s, right at +1.0 s
+		// delay 1/4 at 120 BPM = 0.5 s, mix 100 %, feedback 50 %: the first echo in the centre at +0.5 s
+		// (-3 dB each side), then left at +1.0 s, right at +1.5 s
 		std::vector<float> l2, r2;
 		renderFx({{0.0, {DLY_TIME, 8.0 / 11.0}}, {0.0, {DLY_MIX, 1.0}}, {0.0, {DLY_FDBK, 0.5 / 0.95}}, {0.0, {DLY_TONE, 1.0}}}, l2, r2);
 		auto peakIn = [&](const std::vector<float>& v, double t0, double t1) {
@@ -2804,12 +2805,26 @@ int main(int argc, char** argv) {
 			return p;
 		};
 		const float dry = peakIn(l2, 0.05, 0.2);
-		const float gapL = peakIn(l2, 0.3, 0.5), echoL = peakIn(l2, 0.54, 0.7), echoR1 = peakIn(r2, 0.54, 0.7);
-		const float echoR = peakIn(r2, 1.04, 1.2), echoL2 = peakIn(l2, 1.04, 1.2);
-		std::snprintf(buf, sizeof(buf), "dry %.3f, gap %.4f, L@0.55 %.3f (R %.3f), R@1.05 %.3f (L %.3f)", dry, gapL, echoL, echoR1,
-		              echoR, echoL2);
-		check("ping-pong: L at one division, then R", dry > 0.05f && gapL < 0.01f * dry && echoL > 0.3f * dry &&
-		          echoR1 < 0.1f * echoL && echoR > 0.2f * echoL && echoR < echoL && echoL2 < 0.1f * echoR, buf);
+		const float gapL = peakIn(l2, 0.3, 0.5), cL = peakIn(l2, 0.54, 0.7), cR = peakIn(r2, 0.54, 0.7);
+		const float echoL = peakIn(l2, 1.04, 1.2), echoR1 = peakIn(r2, 1.04, 1.2);
+		const float echoR = peakIn(r2, 1.54, 1.7), echoL2 = peakIn(l2, 1.54, 1.7);
+		std::snprintf(buf, sizeof(buf), "dry %.3f gap %.4f C %.3f/%.3f L@1.05 %.3f (R %.3f) R@1.55 %.3f (L %.3f)", dry, gapL, cL,
+		              cR, echoL, echoR1, echoR, echoL2);
+		check("ping-pong: centre at one division, then L, R",
+		      dry > 0.05f && gapL < 0.01f * dry && cL > 0.3f * dry && std::fabs(cL - cR) < 0.02f * cL && echoL > 0.2f * cL &&
+		          echoL < cL && echoR1 < 0.1f * echoL && echoR > 0.2f * echoL && echoR < echoL && echoL2 < 0.1f * echoR,
+		      buf);
+		// the two sides get about the same echo: the energy of the wet signal after the dry note, per side
+		{
+			double eL = 0.0, eR = 0.0;
+			for (int64 i = at(0.45); i < int64(l2.size()) && i < int64(r2.size()); i++) {
+				eL += double(l2[size_t(i)]) * l2[size_t(i)];
+				eR += double(r2[size_t(i)]) * r2[size_t(i)];
+			}
+			const double bal = 10.0 * std::log10(eR / eL);
+			std::snprintf(buf, sizeof(buf), "echoes R vs L %+.2f dB (was -6.5 dB, all left)", bal);
+			check("ping-pong: both sides about the same level", std::fabs(bal) < 2.5, buf);
+		}
 
 		// chorus: changes the sound, keeps the level
 		std::vector<float> l3, r3;
