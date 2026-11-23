@@ -43,6 +43,34 @@ Renders go to `video/out/` (ignored by git).
      (the four newest voices: pitch, age, level and their env1..3 / lfo1..3 levels), and
      `param.<id>.<name>` for every parameter. Channels that never change are under `constant`.
 
+`--screen daw` (2026-11-22, `video/film/dawScreen.h`): instead of the layers, one opaque folder `screen/`
+with a whole monitor picture, 1920 x 1080 times `--scale` (2 = 4K): a made-up DAW (no real DAW's look
+or name) with the editor in a floating window. Transport (play lit, bar.beat.tick, time, tempo,
+signature), seven tracks with clips and meters, a ruler and a playhead that scrolls, and a piano roll.
+The Donna Medina track's clips and the piano roll show the real notes (sounding notes light up), its
+meter the real level; the other tracks are invented and their meters pulse on the beat. Text is
+Segoe UI from the Windows fonts folder (mono if missing). Works with MIDI and `--record`. About 4
+frames per second at 4K.
+
+The plugin window (`--screen daw` only):
+- `--window WHERE`: where it starts (default `lower-right`). WHERE is `X,Y`, the window's top-left
+  corner (title bar) on the 1920 x 1080 screen, or a name: `lower-right`, `lower-left`, `upper-right`,
+  `upper-left`, `center`, or just off the screen `off-right`, `off-left`, `off-bottom`, `off-top`.
+- `--window-move WHEN:WHERE[:LONG]`, repeatable: slide to WHERE, starting at WHEN and taking LONG
+  (default 1 s), eased in and out, from wherever the window is then. Parts of it may leave the screen.
+- `--window-open WHEN`: no window until WHEN; then the empty window fades in growing from 94 % (0.18 s),
+  stays black a moment and the editor fades up from black (0.30-0.55 s after WHEN), as a plugin window
+  opens in a host. The editor keeps running underneath, so it opens on the music.
+- WHEN and LONG: seconds on the `--start` / `--end` timeline, or `bN` for bar N (`b5`, `b5.5` =
+  halfway through bar 5; as a length, N bars) in the file's time signature.
+- E.g. `--window center --window-open b2 --window-move b5:lower-right:b1`.
+
+`data.json`: per frame `screen.plugin.x/y/w/h` (the editor's rectangle in pixels, with the opening's
+scale), `screen.plugin.visible` (0 closed, 1 fully shown) and `screen.window.alpha`; in the header
+`plugin_rect`, where the editor ends up. Checked (2026-11-22): the default place is unchanged; opening,
+moves (bars and seconds), off-screen and `X,Y` at scale 1 and 2 look right in the frames and match the
+data; bad places and times are refused with a message.
+
 Frame N is at `start_seconds + N / fps`. Line the WAV (or the full mix from the DAW, exported from the
 same start) up at frame 0.
 

@@ -36,6 +36,7 @@
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "pluginterfaces/gui/iplugview.h"
 #include "midiFile.h"
+#include "dawScreen.h"
 
 #include <algorithm>
 #include <cmath>
@@ -81,6 +82,10 @@ struct Options {
 	std::wstring midi, record, out, presetFile;
 	bool offline = false;  // --offline: process in offline mode (a recording build then records a take)
 	int block = 256;       // --block: MIDI block size (a take keeps the host's)
+	bool dawScreen = false;  // --screen daw: the editor in a made-up DAW, one 1920x1080 picture (dawScreen.h)
+	// --screen daw, the plugin window: where it starts, moves (WHEN:WHERE[:HOW_LONG]), when it opens
+	std::string windowAt, windowOpen;
+	std::vector<std::string> windowMoves;
 	std::string presetName;
 	int fps = 30;
 	double scale = 2.0;
@@ -112,7 +117,16 @@ void usage() {
 	    "                        'all' = one folder with the whole editor in one pass\n"
 	    "  --automate ID:T0:V0:T1:V1  ramp parameter ID (normalized V0 -> V1, seconds T0 -> T1); repeatable\n"
 	    "  --offline             tell the processor it renders offline (tests the recorder of a recording build)\n"
-	    "  --block N             MIDI: samples per process() call (default 256; a frame also ends a block)\n");
+	    "  --block N             MIDI: samples per process() call (default 256; a frame also ends a block)\n"
+	    "  --screen daw          the editor in a made-up DAW: one folder 'screen', 1920x1080 x --scale\n"
+	    "  --window WHERE        with --screen daw: where the plugin window starts (default lower-right)\n"
+	    "  --window-move WHEN:WHERE[:LONG]  slide it to WHERE, starting at WHEN, taking LONG (default 1 s);\n"
+	    "                        repeatable\n"
+	    "  --window-open WHEN    the window is closed until WHEN, then opens (black first, then the editor)\n"
+	    "      WHERE: X,Y (the window's top-left corner on the 1920x1080 screen) or a name: lower-right,\n"
+	    "             lower-left, upper-right, upper-left, center, off-right, off-left, off-bottom, off-top\n"
+	    "      WHEN, LONG: seconds (as --start), or bN for bar N (b5, b5.5 = halfway through bar 5; as a\n"
+	    "             length, N bars)\n");
 }
 
 bool parseArgs(int argc, wchar_t** argv, Options& o) {
@@ -159,10 +173,24 @@ bool parseArgs(int argc, wchar_t** argv, Options& o) {
 			o.automation.push_back(x);
 		} else if (a == L"--record") o.record = next();
 		else if (a == L"--offline") o.offline = true;
+		else if (a == L"--screen") {
+			if (next() != L"daw") { std::printf("--screen: only 'daw' so far\n"); return false; }
+			o.dawScreen = true;
+		}
+		else if (a == L"--window") o.windowAt = narrow(next());
+		else if (a == L"--window-move") o.windowMoves.push_back(narrow(next()));
+		else if (a == L"--window-open") o.windowOpen = narrow(next());
 		else if (a == L"--block") o.block = std::max(16, std::min(8192, _wtoi(next().c_str())));
 		else if (a == L"--help" || a == L"-h") return false;
 		else if (!a.empty() && a[0] != L'-' && o.midi.empty()) o.midi = a;
 		else { std::printf("unknown option %s\n", narrow(a).c_str()); return false; }
+	}
+	if (o.dawScreen)  // one opaque picture of the whole screen
+		o.layers = {{"screen", rs::NVGView::kLayerBase | rs::NVGView::kLayerDisplays | rs::NVGView::kLayerArt |
+		                           rs::NVGView::kLayerControls | rs::NVGView::kLayerOverlays}};
+	if (!o.dawScreen && (!o.windowAt.empty() || !o.windowOpen.empty() || !o.windowMoves.empty())) {
+		std::printf("--window, --window-move and --window-open need --screen daw\n");
+		return false;
 	}
 	if (o.midi.empty() == o.record.empty()) {
 		if (!o.midi.empty()) std::printf("give a MIDI file or --record, not both\n");
@@ -403,6 +431,39 @@ int wmain(int argc, wchar_t** argv) {
 		if (!b || !(b->h.ctxState & ProcessContext::kProjectTimeMusicValid)) return 0.0;
 		return b->h.projectTimeMusic + (t * opt.sampleRate - double(b->at)) / opt.sampleRate * b->h.tempo / 60.0;
 	};
+	// the synth's notes in song quarters, and the time signature (for --screen daw)
+	std::vector<daw::Note> dawNotes;
+	int tsNum = 4, tsDen = 4;
+	{
+		double onQ[128];
+		float onVel[128];
+		std::fill(std::begin(onQ), std::end(onQ), -1.0);
+		auto noteEvent = [&](int pitch, bool on, float vel, double q) {
+			pitch &= 127;
+			if (onQ[pitch] >= 0.0) dawNotes.push_back({onQ[pitch], std::max(q, onQ[pitch] + 0.05), pitch, onVel[pitch]});
+			onQ[pitch] = on ? q : -1.0;
+			onVel[pitch] = vel;
+		};
+		if (rec) {
+			for (const RecBlock& b : take.blocks) {
+				if ((b.h.ctxState & ProcessContext::kTimeSigValid) && b.h.timeSigNum > 0 && b.h.timeSigDen > 0 && &b == &take.blocks.front()) {
+					tsNum = b.h.timeSigNum; tsDen = b.h.timeSigDen;
+				}
+				for (const videorec::NoteEvent& e : b.events) {
+					const double q = songQuarters(double(b.at + e.offset) / opt.sampleRate);
+					if (e.type == Event::kNoteOnEvent) noteEvent(e.pitch, e.value > 0.0f, e.value, q);
+					else if (e.type == Event::kNoteOffEvent) noteEvent(e.pitch, false, 0.0f, q);
+				}
+			}
+		} else {
+			tsNum = midi.timeSigNum; tsDen = midi.timeSigDen;
+			for (const midifile::Event& e : events)
+				if (e.isNoteOn() || e.isNoteOff()) noteEvent(e.d1, e.isNoteOn(), e.d2 / 127.0f, midi.quartersAtSec(e.sec));
+		}
+		const double endQ = songQuarters(endSec);
+		for (int p = 0; p < 128; p++)
+			if (onQ[p] >= 0.0) dawNotes.push_back({onQ[p], std::max(endQ, onQ[p] + 0.05), p, onVel[p]});
+	}
 
 	// ---- the licence: the same check the plugin makes ----
 	{
@@ -509,7 +570,112 @@ int wmain(int argc, wchar_t** argv) {
 	std::srand(1);  // the readout's letter scramble uses rand()
 
 	// ---- off-screen framebuffer at the chosen scale ----
-	const int PW = int(std::lround(W * opt.scale)), PH = int(std::lround(H * opt.scale));
+	// --screen daw: the DAW around the editor (fonts: Segoe UI from the Windows fonts folder, else mono)
+	daw::Screen dawScr;
+	daw::Frame dawFrame;
+	dawFrame.tsNum = tsNum;
+	dawFrame.tsDen = tsDen;
+	if (opt.dawScreen) {
+		char winDir[MAX_PATH] = {};
+		GetWindowsDirectoryA(winDir, MAX_PATH);
+		const std::string sans = std::string(winDir) + "\\Fonts\\segoeui.ttf";
+		dawScr.init(nv->vg, float(W), float(H), dawNotes, songQuarters(endSec),
+		            GetFileAttributesA(sans.c_str()) != INVALID_FILE_ATTRIBUTES ? sans.c_str() : nullptr);
+	}
+	// the plugin window's plan: times in input seconds (the timeline of --start / --end)
+	struct WindowMove { double t0, t1; float x, y; };
+	std::vector<WindowMove> winMoves;
+	float winStartX = dawScr.window().x, winStartY = dawScr.window().y;
+	double winOpenAt = -1e300;  // no --window-open: open from the start
+	if (opt.dawScreen) {
+		const double qpb = 4.0 * tsNum / std::max(1, tsDen);
+		auto secondsAtQuarter = [&](double q) {  // songQuarters rises with time: bisect
+			double lo = 0.0, hi = endSec;
+			if (songQuarters(hi) <= q) return hi;
+			if (songQuarters(lo) >= q) return lo;
+			for (int k = 0; k < 60; k++) {
+				const double mid = 0.5 * (lo + hi);
+				(songQuarters(mid) < q ? lo : hi) = mid;
+			}
+			return hi;
+		};
+		auto isBars = [](const std::string& s, double& v) {
+			if (s.empty() || s[0] != 'b') return false;
+			char* e = nullptr;
+			v = std::strtod(s.c_str() + 1, &e);
+			return e && *e == 0 && e != s.c_str() + 1;
+		};
+		auto isNumber = [](const std::string& s, double& v) {
+			char* e = nullptr;
+			v = std::strtod(s.c_str(), &e);
+			return !s.empty() && e && *e == 0;
+		};
+		auto when = [&](const std::string& s, double& t) {  // a point in time
+			double v;
+			if (isBars(s, v)) { t = secondsAtQuarter((v - 1.0) * qpb); return true; }
+			if (isNumber(s, v)) { t = v; return true; }
+			std::printf("time '%s': seconds or bN (bar N)\n", s.c_str());
+			return false;
+		};
+		auto howLong = [&](double t0, const std::string& s, double& t1) {  // a length from t0
+			double v;
+			if (isBars(s, v)) { t1 = secondsAtQuarter(songQuarters(t0) + v * qpb); return true; }
+			if (isNumber(s, v)) { t1 = t0 + v; return true; }
+			std::printf("length '%s': seconds or bN (N bars)\n", s.c_str());
+			return false;
+		};
+		auto where = [&](const std::string& s, float& x, float& y) {
+			if (s.find(',') != std::string::npos) {
+				if (std::sscanf(s.c_str(), "%f,%f", &x, &y) == 2) return true;
+			} else if (dawScr.spot(s, x, y)) {
+				return true;
+			}
+			std::printf("window place '%s': X,Y or lower-right, lower-left, upper-right, upper-left, center,\n"
+			            "  off-right, off-left, off-bottom, off-top\n", s.c_str());
+			return false;
+		};
+		if (!opt.windowAt.empty() && !where(opt.windowAt, winStartX, winStartY)) return 1;
+		if (!opt.windowOpen.empty() && !when(opt.windowOpen, winOpenAt)) return 1;
+		for (const std::string& m : opt.windowMoves) {
+			// WHEN:WHERE[:LONG]; WHERE may be X,Y (no colon in it)
+			const size_t c1 = m.find(':'), c2 = c1 == std::string::npos ? c1 : m.find(':', c1 + 1);
+			if (c1 == std::string::npos) { std::printf("--window-move wants WHEN:WHERE[:LONG], got '%s'\n", m.c_str()); return 1; }
+			WindowMove w{};
+			if (!when(m.substr(0, c1), w.t0)) return 1;
+			if (!where(m.substr(c1 + 1, c2 == std::string::npos ? std::string::npos : c2 - c1 - 1), w.x, w.y)) return 1;
+			if (!howLong(w.t0, c2 == std::string::npos ? std::string("1") : m.substr(c2 + 1), w.t1)) return 1;
+			winMoves.push_back(w);
+		}
+		std::stable_sort(winMoves.begin(), winMoves.end(), [](const WindowMove& a, const WindowMove& b) { return a.t0 < b.t0; });
+	}
+	// the window at input time x: the moves in order, each from where the window is when it runs
+	// (eased in and out); the opening scales up and fades the frame in, then the editor fades in from black
+	auto windowAt = [&](double x) {
+		daw::Window w;
+		w.x = winStartX;
+		w.y = winStartY;
+		for (const WindowMove& m : winMoves) {
+			if (x < m.t0) break;
+			const double u = m.t1 > m.t0 ? std::min(1.0, (x - m.t0) / (m.t1 - m.t0)) : 1.0;
+			const float e = float(u * u * (3.0 - 2.0 * u));
+			w.x += (m.x - w.x) * e;
+			w.y += (m.y - w.y) * e;
+		}
+		const double d = x - winOpenAt;
+		if (d < 0.0) {
+			w.frameAlpha = 0.0f;
+			w.contentAlpha = 0.0f;
+		} else {
+			const float u = float(std::min(1.0, d / 0.18)), e = 1.0f - (1.0f - u) * (1.0f - u) * (1.0f - u);
+			w.scale = 0.94f + 0.06f * e;
+			w.frameAlpha = e;
+			const float v = float(std::max(0.0, std::min(1.0, (d - 0.30) / 0.25)));
+			w.contentAlpha = v * v * (3.0f - 2.0f * v);
+		}
+		return w;
+	};
+	const float SW = opt.dawScreen ? daw::Screen::W : float(W), SH = opt.dawScreen ? daw::Screen::H : float(H);
+	const int PW = int(std::lround(SW * opt.scale)), PH = int(std::lround(SH * opt.scale));
 	GLuint fbo = 0, color = 0, depthStencil = 0;
 	glGenFramebuffers(1, &fbo);
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -537,9 +703,17 @@ int wmain(int argc, wchar_t** argv) {
 		glClearColor(0, 0, 0, 0);
 		glStencilMask(0xff);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-		nvgBeginFrame(nv->vg, float(W), float(H), float(opt.scale));
+		nvgBeginFrame(nv->vg, SW, SH, float(opt.scale));
 		try {
-			nv->drawScene(bits);
+			if (opt.dawScreen) {
+				dawScr.draw(nv->vg, dawFrame);
+				if (dawScr.beginPlugin(nv->vg)) {
+					nv->drawScene(bits);
+					dawScr.endPlugin(nv->vg);
+				}
+			} else {
+				nv->drawScene(bits);
+			}
 		} catch (const std::exception&) {
 			nvgCancelFrame(nv->vg);
 			glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -768,6 +942,12 @@ int wmain(int argc, wchar_t** argv) {
 		std::srand(unsigned(1 + f));
 		for (const Automation& a : opt.automation)  // the editor shows the value at the frame's own time
 			ctrl->setParamNormalized(a.id, a.at(opt.start + t));
+		dawFrame.quarters = songQuarters(opt.start + t);
+		dawFrame.seconds = songSeconds(opt.start + t);
+		dawFrame.bpm = songBpm(opt.start + t);
+		dawFrame.level = framePeak;  // this frame's output (reset below, after the data)
+		dawFrame.playing = true;
+		dawScr.setWindow(windowAt(opt.start + t));
 		uiClock::setManualSeconds(1000.0 + t);
 		nv->makeGLCurrent();
 		nv->advanceFrame();
@@ -784,6 +964,17 @@ int wmain(int argc, wchar_t** argv) {
 		table.set(f, "audio.peak", framePeak);
 		table.set(f, "audio.rms", frameSamples ? float(std::sqrt(frameSq / double(frameSamples))) : 0.0f);
 		framePeak = 0.0f; frameSq = 0.0; frameSamples = 0;
+		if (opt.dawScreen) {  // where the editor is in the screen picture (pixels) and how much of it shows
+			float rx, ry, rw, rh;
+			dawScr.pluginRect(rx, ry, rw, rh);
+			const daw::Window& w = dawScr.window();
+			table.set(f, "screen.plugin.x", float(rx * opt.scale));
+			table.set(f, "screen.plugin.y", float(ry * opt.scale));
+			table.set(f, "screen.plugin.w", float(rw * opt.scale));
+			table.set(f, "screen.plugin.h", float(rh * opt.scale));
+			table.set(f, "screen.plugin.visible", std::min(w.frameAlpha, w.contentAlpha));
+			table.set(f, "screen.window.alpha", w.frameAlpha);
+		}
 		table.set(f, "midi.notesHeld", float(notesHeld));
 		for (int p = 0; p < 128; p++) {
 			if (!pitchUsed[p]) continue;
@@ -816,7 +1007,7 @@ int wmain(int argc, wchar_t** argv) {
 	// ---- files that describe the frames ----
 	renderTo(startSample + int64(std::llround((endSec - opt.start) * sr)), true);  // the audio runs to the end, past the last frame
 	saveWav(out + L"\\audio.wav", wavL, wavR, int(sr));
-	char header[1024];
+	char header[4096];
 	std::string layerList;
 	for (const LayerDef& d : opt.layers) layerList += std::string(layerList.empty() ? "" : ", ") + jsonStr(d.name);
 	std::snprintf(header, sizeof(header),
@@ -826,6 +1017,19 @@ int wmain(int argc, wchar_t** argv) {
 	              "  \"audio\": \"audio.wav: float32 stereo from start_seconds\"",
 	              jsonStr(narrow(input)).c_str(), jsonStr(presetLabel).c_str(), opt.fps, frames, opt.start, int(sr), opt.scale, PW, PH,
 	              layerList.c_str());
+	if (opt.dawScreen) {  // where the editor sits in the screen picture at the end (pixels); per frame: screen.plugin.*
+		daw::Window w = windowAt(endSec);
+		w.scale = 1.0f;
+		dawScr.setWindow(w);
+		float rx, ry, rw, rh;
+		dawScr.pluginRect(rx, ry, rw, rh);
+		const size_t n = std::strlen(header);
+		std::snprintf(header + n, sizeof(header) - n,
+		              ",\n  \"screen\": \"made-up DAW (dawScreen.h)\",\n  \"plugin_rect\": [%d, %d, %d, %d],\n"
+		              "  \"plugin_rect_note\": \"where the editor ends up; per frame in screen.plugin.x/y/w/h/visible\"",
+		              int(std::lround(rx * opt.scale)), int(std::lround(ry * opt.scale)), int(std::lround(rw * opt.scale)),
+		              int(std::lround(rh * opt.scale)));
+	}
 	table.write(out + L"\\data.json", frames, header);
 
 	// ---- clean up ----
