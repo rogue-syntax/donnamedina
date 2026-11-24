@@ -23,11 +23,16 @@ inline int typeFromNormalized(double v) {
 	return t < 0 ? 0 : (t > 3 ? 3 : t);
 }
 
-// LFO_n_PHASE (normalized) -> start position in the cycle (CLFOscillator moduloStart). Sine: two
-// cycles across the slider, (v - 0.5) * 2; square: v; saw and triangle: 1 - v.
+// LFO_n_PHASE (normalized) -> start position in the cycle (CLFOscillator moduloStart), 0..1. Sine: two
+// cycles across the slider, (v - 0.5) * 2, wrapped into 0..1; square: v; saw and triangle: 1 - v.
+// B-70 (2026-11-23): the sine's start used to stay negative below the middle (-1..0). CLFO's sine
+// (parabolicSine) is only a sine for positions 0..1, so a note started with the LFO at up to ~150x
+// its level (pinning whatever it modulated at the bottom or the top) until the position reached 0.
 inline double phaseStart(int type, double v) {
-	if (type == kSine)
-		return (v - 0.5) * 2.0;
+	if (type == kSine) {
+		const double s = (v - 0.5) * 2.0;
+		return s < 0.0 ? s + 1.0 : s;
+	}
 	if (type == kSquare)
 		return v;
 	return 1.0 - v;

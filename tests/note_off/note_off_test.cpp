@@ -2140,6 +2140,9 @@ int main(int argc, char** argv) {
 		const LCase cases[] = {
 			{"sine, phase 0.5", 0.0, 0.1, 0.0, 0.5, 1.0},
 			{"sine, phase 0.8, delay 0.25 s", 0.0, 0.1, 0.25, 0.8, 0.7},
+			// B-70: below 0.5 the sine started at a negative position, outside parabolicSine's range
+			{"sine, phase 0.3 (B-70)", 0.0, 0.1, 0.0, 0.3, 1.0},
+			{"sine, phase 0.1, delay 0.25 s (B-70)", 0.0, 0.1, 0.25, 0.1, 0.7},
 			{"saw, phase 0.3", 1.0 / 3, 0.1, 0.0, 0.3, 1.0},
 			{"triangle, phase 0.5, delay 0.4 s", 2.0 / 3, 0.15, 0.4, 0.5, 0.5},
 			{"square (was silent), phase 0.5", 1.0, 0.1, 0.0, 0.5, 1.0},
