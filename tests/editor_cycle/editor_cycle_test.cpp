@@ -710,9 +710,13 @@ int main(int argc, char** argv) {
 		            mallocMB);
 		prev = now;
 		prevHeap = heap;
-		if (c == 5) snapA = heapSnapshot();
-		if (c == 10 && !snapA.empty()) {
-			// blocks alive after cycle 10 that did not exist after cycle 5 = left behind by cycles 6-10
+		// HEAP_DIFF=a,b (default 5,10): heap blocks alive after cycle b that did not exist after cycle a
+		static int diffA = 5, diffB = 10;
+		if (c == 1)
+			if (const char* hd = std::getenv("HEAP_DIFF")) std::sscanf(hd, "%d,%d", &diffA, &diffB);
+		if (c == diffA) snapA = heapSnapshot();
+		if (c == diffB && !snapA.empty()) {
+			// blocks alive after cycle b that did not exist after cycle a = left behind by cycles a+1..b
 			auto snapB = heapSnapshot();
 			std::sort(snapA.begin(), snapA.end(), [](const Block& a, const Block& b) { return a.p < b.p; });
 			std::vector<std::pair<unsigned long long, int>> bySize;  // size -> count
@@ -727,8 +731,8 @@ int main(int argc, char** argv) {
 			}
 			std::sort(bySize.begin(), bySize.end(),
 			          [](const auto& a, const auto& b) { return a.first * a.second > b.first * b.second; });
-			std::printf("  heap blocks new between cycle 5 and 10: %.3f MB in total; largest groups (size x count):\n",
-			            total / (1024.0 * 1024.0));
+			std::printf("  heap blocks new between cycle %d and %d: %.3f MB in total; largest groups (size x count):\n",
+			            diffA, diffB, total / (1024.0 * 1024.0));
 			for (size_t i = 0; i < bySize.size() && i < 12; i++)
 				std::printf("    %10llu bytes x %d\n", bySize[i].first, bySize[i].second);
 			std::vector<Block>().swap(snapA);  // release the snapshot so it does not count as growth
