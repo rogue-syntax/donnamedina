@@ -1610,6 +1610,11 @@ no viewindex at 153!*/
 
 		nvgSave(vg);
 		nvgScissor(vg, x, y, w, h);
+		// and to the art's window: the display is 3 px wider on the left and 2 on the right, where the
+		// art's window frame has its see-through bevels (B-71)
+		const ::editorLayout::ImageRect& win = ::editorLayout::kDisplayWin[3 + i];
+		nvgIntersectScissor(vg, static_cast<float>(win.x), static_cast<float>(win.y), static_cast<float>(win.w),
+		                    static_cast<float>(win.h));
 		auto layer = [&](double window, float alpha) {
 			nvgGlobalAlpha(vg, alpha);
 			const double pxPerSec = w / window;
