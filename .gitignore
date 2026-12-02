@@ -37,3 +37,6 @@ ipch/
 
 # generated at every build by tools/buildstamp.ps1
 /source/buildstamp.cpp
+
+# Python bytecode
+__pycache__/
