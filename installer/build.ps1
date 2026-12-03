@@ -1,13 +1,14 @@
 # Builds a release package for the Rogue Syntax store (docs/licensing-v1.md 1.9):
 #   output\<PluginKey>-<version>.zip  =  <PluginKey>Setup.exe + manifest.json
 #
-#   .\build.ps1 -Version 1.0.1 -Plugin C:\path\to\YourPlugin.vst3
+#   .\build.ps1 -Plugin C:\path\to\YourPlugin.vst3
 #
 # Needs Inno Setup 6.3+ and product.json from the store owner next to this
-# script (or -Brief path). -Plugin is the .vst3 file or bundle folder.
+# script (or -Brief path). It sets the version to build. -Plugin is the .vst3
+# file or bundle folder; the plugin must report that same version.
 # -Commit: your git commit (found automatically if -Plugin is in a git repo).
 param(
-  [Parameter(Mandatory = $true)][string]$Version,
+  [string]$Version = "",
   [Parameter(Mandatory = $true)][string]$Plugin,
   [string]$Brief = (Join-Path $PSScriptRoot "product.json"),
   [string]$Commit = "",
@@ -49,10 +50,14 @@ function VersionNewer([string]$a, [string]$b) {
 }
 
 # ---- inputs
-if ($Version -notmatch '^\d{1,4}(\.\d{1,4}){0,3}$') { throw "Version looks like 1.0.2" }
 if (-not (Test-Path -LiteralPath $Brief)) { throw "No product.json at $Brief. Get it from the store owner (it's in your plugin's developer pack)." }
 $b = Get-Content -Raw -Encoding UTF8 -LiteralPath $Brief | ConvertFrom-Json
 if ($b.brief -ne 1) { throw "product.json isn't a store brief (brief: 1)" }
+# the store owner sets the version in product.json
+if (-not ($b.PSObject.Properties.Name -contains "version") -or -not $b.version) { throw "product.json has no version: ask the store owner for a new developer pack" }
+if ($Version -and $Version -ne $b.version) { throw "The store asked for version $($b.version), not $Version" }
+$Version = $b.version
+if ($Version -notmatch '^\d{1,4}(\.\d{1,4}){0,3}$') { throw "product.json's version $Version isn't like 1.0.2" }
 foreach ($k in "name", "product_id", "registry_key", "licence_prefix", "shop_page", "app_guid") {
   if (-not $b.$k) { throw "product.json has no $k" }
 }

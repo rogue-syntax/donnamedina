@@ -8,6 +8,7 @@
   "app_guid": "5B54E8DA-C62E-574D-B7D1-A0F7AD12F38E",
   "store_product_no": 1,
   "installer_file": "DonnaMedinaSetup.exe",
-  "newer_than": "",
+  "version": "1.0.2",
+  "newer_than": "1.0.1",
   "pack_version": "2"
 }

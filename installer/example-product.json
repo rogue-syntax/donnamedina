@@ -8,6 +8,7 @@
   "app_guid": "C6C0E64F-8AE7-510B-87FF-56A84B53A911",
   "store_product_no": 0,
   "installer_file": "ExamplePluginSetup.exe",
+  "version": "1.0.0",
   "newer_than": "",
   "pack_version": "2"
 }

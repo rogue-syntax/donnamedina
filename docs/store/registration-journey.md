@@ -27,12 +27,13 @@
 
 1. **Operator adds the product** (new plugins only): dashboard → Products →
    Add product. The store works out its IDs from the name.
-2. **Operator sends the pack:** "developer pack" on that product's row. It
-   holds the recipe, these docs and `product.json` (the plugin's IDs).
+2. **Operator sends the pack:** "Developer pack" on that product's row asks
+   which version to build. The zip holds the recipe, these docs and
+   `product.json` (the plugin's IDs and that version).
 3. **Developer builds the release** with `build.ps1` and sends back one zip:
    the installer plus `manifest.json`.
 4. **Operator uploads the zip** on that product's row. The store checks it
-   (IDs, version, recipe, EULA, fingerprints) and stages it, or says what's
+   (IDs, the version asked for, recipe, EULA, fingerprints) and stages it, or says what's
    wrong.
 5. **Operator tests and publishes:** "download to test", then Publish.
    Customers and the update check get it from then on.

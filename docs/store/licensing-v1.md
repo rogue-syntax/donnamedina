@@ -167,7 +167,8 @@ Each release goes to the store as one zip, built by the recipe's `build.ps1`. Th
 | `name`, `product_id`, `registry_key`, `licence_prefix`, `shop_page`, `app_guid` | the plugin's identity (1.7) |
 | `store_product_no` | the store's product number |
 | `installer_file` | `<registry_key>Setup.exe` |
-| `newer_than` | the published version; the release must be newer (`""` = first release) |
+| `version` | **the version to build**, chosen by the store owner |
+| `newer_than` | the published version (`""` = first release) |
 | `pack_version` | the developer pack it came with |
 
 **To the store: `<registry_key>-<version>.zip`**, holding exactly two files at its top level: `<registry_key>Setup.exe` and `manifest.json`:
@@ -176,7 +177,7 @@ Each release goes to the store as one zip, built by the recipe's `build.ps1`. Th
 |---|---|
 | `manifest` | `1` |
 | `name`, `product_id`, `registry_key`, `licence_prefix`, `shop_page`, `app_guid` | copied from `product.json` |
-| `version` | the release, digits and dots, up to 4 parts; the same as the plugin's own version (1.8) |
+| `version` | the `version` from `product.json`; the plugin must report the same version (1.8) |
 | `installer_file`, `installer_sha256` | the installer's name and SHA-256 |
 | `plugin_file`, `plugin_sha256` | the `.vst3` file or bundle folder's name, and its fingerprint (below) |
 | `pack_version`, `recipe_sha256`, `eula_sha256` | the pack used: its `PACK_VERSION`, and fingerprints of `rogue-syntax.iss` and `eula.txt` |
@@ -188,7 +189,7 @@ Fingerprints are lowercase hex SHA-256. A text file's (`rogue-syntax.iss`, `eula
 **What the store checks on upload.** A failure rejects the package and changes nothing:
 - the zip holds just those two files, and `manifest.json` is valid;
 - the identity matches the store's record exactly, and the installer is named `<registry_key>Setup.exe`;
-- the version is newer than the published one;
+- the version is exactly the one in `product.json`, and newer than the published one;
 - the recipe is the current one (or one the store still accepts) and the EULA is the current one;
 - the installer's SHA-256 matches the manifest;
 - the installer's version info says `<name>™` and `<version>` (the recipe sets it);

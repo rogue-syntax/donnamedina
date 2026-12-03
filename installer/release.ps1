@@ -3,7 +3,8 @@
 # Build the plugin first (Release|x64, BUILDING.md). Run it through build.bat, or:
 #   powershell -ExecutionPolicy Bypass -File installer\release.ps1 [-Iscc <path to ISCC.exe>]
 # What this adds to build.ps1:
-#   - the version comes from source\version.h (the plugin's own version, which the store requires);
+#   - the version comes from source\version.h (the plugin's own version) and must equal the one the
+#     store asked for (product.json "version");
 #   - the plugin's identity (source\license.h) must equal the store's (product.json): the store
 #     checks the manifest against product.json only, so it can't see a plugin built with other IDs;
 #   - the plugin is installed as DonnaMedinaVST64.vst3 (the name it has always had);
@@ -38,6 +39,10 @@ $pairs = @(
   @("shop_page", $b.shop_page, (Const "kShopUrl")))
 foreach ($p in $pairs) {
   if ($p[1] -cne $p[2]) { throw "source\license.h doesn't match product.json ($($p[0])): '$($p[2])' vs '$($p[1])'" }
+}
+# the store sets the version in product.json; the plugin must report it (spec 1.8)
+if ($b.version -and $b.version -ne $version) {
+  throw "The store asked for version $($b.version) (product.json) but source\version.h says $($version): set version.h and rebuild Release|x64."
 }
 
 # ---- the plugin, under its installed name

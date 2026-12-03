@@ -4,7 +4,7 @@ Everything you need is in this zip:
 - `registration-journey.md`: how registration works, in plain steps;
 - `licensing-v1.md`: the exact rules (sections 1 and 2 are yours);
 - `README.md`, `build.ps1` and `rogue-syntax.iss`: the installer recipe;
-- `product.json`: your plugin's identity and the version to beat.
+- `product.json`: your plugin's identity and **the version to build**.
 
 ## Your plugin's identity
 
@@ -32,7 +32,8 @@ change once the plugin ships:
    switch (spec 1.8).
 7. **Dev licence:** ask the store owner for a `dev` licence for your plugin,
    paste it, check the plugin unlocks (spec 2.6).
-8. **Release package:** build it with `build.ps1` (`README.md`). Test the
+8. **Release package:** set your plugin's version to `version` in
+   `product.json`, then build with `build.ps1` (`README.md`). Test the
    installer in `output\`: put a `license.txt` next to it, run it, open the
    plugin. It should be licensed without pasting.
 9. **Hand over:** send the store owner `output\<registry_key>-<version>.zip`.

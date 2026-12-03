@@ -1,8 +1,8 @@
 # Licensing v1: how Donna Medina meets the store spec
 
-**The spec is the store's**, not this file: [store/licensing-v1.md](store/licensing-v1.md) (master), with [store/registration-journey.md](store/registration-journey.md) and [store/PLUGIN-DEVELOPER-CHECKLIST.md](store/PLUGIN-DEVELOPER-CHECKLIST.md). These are verbatim copies of the store's plugin developer pack 2 (`PACK_VERSION` 2, 2026-11-20: release package, `product.json`). Section numbers below (1.2, 2.3, ...) refer to `store/licensing-v1.md`. This file says how the plugin does each part, where the code is, and what is left.
+**The spec is the store's**, not this file: [store/licensing-v1.md](store/licensing-v1.md) (master), with [store/registration-journey.md](store/registration-journey.md) and [store/PLUGIN-DEVELOPER-CHECKLIST.md](store/PLUGIN-DEVELOPER-CHECKLIST.md). These are verbatim copies of the store's plugin developer pack 2 (`PACK_VERSION` 2, 2026-11-20: release package, `product.json`; re-sent 2026-12-03 for 1.0.2, where `product.json` gains `version`: the store sets the version to build). Section numbers below (1.2, 2.3, ...) refer to `store/licensing-v1.md`. This file says how the plugin does each part, where the code is, and what is left.
 
-**Status (2026-11-20):** plugin side built for pack 2. `installer\build.bat` makes the release package `installer\output\DonnaMedina-1.0.1.zip` (spec 1.9). Still to do: a real `dev` licence on this machine, and running the installer with a `license.txt`; see 9.
+**Status (2026-12-03):** plugin side built for pack 2. `installer\build.bat` makes the release package `installer\output\DonnaMedina-1.0.2.zip` (spec 1.9; 1.0.1 was built 2026-11-20). Still to do: a real `dev` licence on this machine, and running the installer with a `license.txt`; see 9.
 
 **In short:** the store signs one licence per customer with an Ed25519 private key; the plugin holds only the public key, so it can check a licence but never make one. Every customer gets the same plugin and the same installer. Before v1 the plugin checked a bcrypt hash of one password built into the source (`RSRegKey`); that is gone, and old `RSRegKey` values are ignored.
 
@@ -19,7 +19,7 @@ The store's values, in `installer/product.json` (from the developer pack; don't 
 | Licence prefix | `DM` (licence IDs `DM-000123`) | the store makes the IDs; the plugin only checks their form |
 | Shop page (Buy) | `https://rogue-syntax.com/donna-medina` | `license::kShopUrl` |
 | Installer ID (`AppGuid`) | `5B54E8DA-C62E-574D-B7D1-A0F7AD12F38E` (UUID v5, DNS namespace, `donnamedina.plugins.rogue-syntax.com`) | `product.json` only: the store's `build.ps1` writes it into the installer |
-| Version | `1.0.1` | `source/version.h` (`VERSION_STR`): the host, the About screen (`RSVERSION`), the update check and the release package (`installer\release.ps1`) all use it |
+| Version | `1.0.2` (the store sets it: `product.json` `version`) | `source/version.h` (`VERSION_STR`): the host, the About screen (`RSVERSION`), the update check and the release package (`installer\release.ps1`) all use it |
 
 The plugin keeps its own copy of the product ID, registry subkey and shop page in `source/license.h`. `installer\release.ps1` stops if they differ from `product.json`: the store checks the package against `product.json` only, so it couldn't see a plugin built with other IDs. The first pack (2026-11-20, superseded) had a different AppGuid (`BDF363DC-...`); nothing shipped with it.
 
@@ -84,14 +84,14 @@ The plugin keeps its own copy of the product ID, registry subkey and shop page i
 The store's pack 2, copied unchanged into `installer/`: `build.ps1`, `rogue-syntax.iss` and `eula.txt` (both UTF-8 with a BOM, keep it), `product.json`, `example-product.json`, `PACK_VERSION`, `README.md`, `.gitignore`. The pack's `.gitignore` lists `product.json`, so it is committed with `git add -f`. Ours: `installer/release.ps1` and `installer/build.bat` (runs it).
 
 - **Build:** `installer\build.bat` (after a Release|x64 build). `release.ps1`:
-  - takes the version from `source\version.h`;
+  - takes the version from `source\version.h` and stops if it isn't `product.json`'s `version` (the store's `build.ps1` refuses any other);
   - checks `source\license.h` against `product.json` (1 above);
   - copies `x64\Release\RSSynth001donnaMedina.vst3` to `installer\in\DonnaMedinaVST64.vst3`, so it installs under the name it has always had;
   - finds ISCC.exe (also a per-user Inno Setup install, which `build.ps1` doesn't look for);
   - warns if tracked files have uncommitted changes (the manifest records the commit);
   - runs the store's `build.ps1 -Version <version> -Plugin installer\in\DonnaMedinaVST64.vst3`.
 - **Result:** `installer\output\DonnaMedina-<version>.zip` (`DonnaMedinaSetup.exe` + `manifest.json`) for the store, and `installer\output\DonnaMedinaSetup.exe` alone for testing. `build\`, `in\` and `output\` are not committed.
-- **Checked here (2026-11-20, 1.0.1):** the zip holds just the two files; the manifest's identity equals `product.json`; the installer's and the plugin's SHA-256 match the manifest (the plugin's against the Release build); `pack_version` 2; the installer's version info says `Donna Medina™`, `1.0.1`, `Rogue Syntax Sound Design™ LLC`. Inno Setup pads those version-info strings with spaces; the store's check has to trim them. The store's own check that the plugin inside the installer matches can only be done by the store.
+- **Checked here (2026-11-20, 1.0.1; again 2026-12-03, 1.0.2):** the zip holds just the two files; the manifest's identity equals `product.json`; the installer's and the plugin's SHA-256 match the manifest (the plugin's against the Release build); `pack_version` 2; the installer's version info says `Donna Medina™`, the version, `Rogue Syntax Sound Design™ LLC`. Inno Setup pads those version-info strings with spaces; the store's check has to trim them. The store's own check that the plugin inside the installer matches can only be done by the store.
 - `build.bat` clears `PSModulePath` first: Windows PowerShell started from PowerShell 7 inherits 7's module path and then can't find `Get-FileHash`.
 - The installer shows the store's licence agreement (`eula.txt`, must be accepted; don't edit it, the store owner updates it), copies the plugin into `C:\Program Files\Common Files\VST3\DonnaMedinaVST64.vst3`, and the licence from a `license.txt` next to it into the registry as the logged-in user (anything before `RS1.` on the line, such as a BOM, is skipped). Without a `license.txt` it offers to paste the key.
 - The EULA's update check paragraph (5) matches section 5 above: product, version, the licence key and a one-way code from the computer's ID; the check can be turned off.

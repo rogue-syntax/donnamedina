@@ -10,10 +10,11 @@ Put it next to `build.ps1`. Don't edit it.
 
 **Build a release:**
 
-    .\build.ps1 -Version 1.0.1 -Plugin C:\path\to\YourPlugin.vst3
+    .\build.ps1 -Plugin C:\path\to\YourPlugin.vst3
 
-`-Plugin` is your `.vst3` file or bundle folder. The version must be newer
-than `newer_than` in `product.json`. The result is
+`-Plugin` is your `.vst3` file or bundle folder. The version comes from
+`product.json` (`version`): the store owner sets it, and your plugin must
+report the same version. For a different version, ask for a new pack. The result is
 `output\<PluginKey>-<version>.zip`: the installer plus `manifest.json`.
 Send that zip to the store owner. The installer alone is
 `output\<PluginKey>Setup.exe`, for testing.
