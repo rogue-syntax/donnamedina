@@ -73,7 +73,7 @@ double CVAOnePoleFilter::doFilter(double xn)
 	else if(m_uFilterType == HPF1)
 		return hpf;
 
-	//return xn; // should never get here
+	return xn; // never reached (checked above); C4715: every path returns a value
 
 
 	/* OLD CODE

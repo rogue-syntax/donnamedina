@@ -223,7 +223,7 @@ No `_MM_SET_FLUSH_ZERO_MODE`, `_controlfp`, or denormal guard exists in the live
 ### B-41  Filter Q knob only spans a fraction of the SVF's Q range  · INFO
 `MIN_FILTER_Q=1.0`, `MAX_FILTER_Q=2.5` (`SynthParamLimits.h:120-121`) are mapped through `setQControl`, whose comment expects 1..10 (Q 0.5..25). Result: Q 0.5..4.6. Possibly intentional (tame resonance), possibly a leftover.
 
-### B-42  Filter cutoff is not clamped to Nyquist  · LOW · CONFIRMED in code, only matters at low sample rates
+### B-42  Filter cutoff is not clamped to Nyquist  · LOW · **FIXED 2026-12-04** (`CSEMFilter::clampFc`: the cutoff is held below 0.45 x the sample rate in `update()` and in `gFor`, which builds the voice's coefficient table; at 44.1 kHz and up the limit is above the 18 kHz top, so `golden`, `GOLDEN_HQ` and `GOLDEN_KEYSYNC` stay bit-identical; `nanfuzz` at `FUZZ_SR` 22050 / 32000 / 44100: 0 of 20 seeds bad. Same day: warnings C4316 (BaseProcessor now allocates itself 32-byte aligned, as its alignas(32) voice bank asks; the bank only uses unaligned loads, so it never crashed) and C4715 (`CVAOnePoleFilter::doFilter`) gone)
 `update()` uses `tan(pi*fc/sr)` with fc up to 18 kHz. At sr < 36 kHz (e.g. 32 or 22.05 kHz sessions) fc can exceed Nyquist, `g` goes negative/huge and the filter blows up. Also `update()` evaluates `tan` per voice per sample (B-26).
 
 ### B-43  LFO saw "anti-click chase" does not smooth the wrap and mixes units  · LOW · CONFIRMED in code (not heard)

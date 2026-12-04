@@ -15,6 +15,8 @@
 #include "scopeCapture.h"
 #include "videoRecord.h"
 #include <atomic>
+#include <malloc.h>
+#include <new>
 #include <math.h>
 
 namespace Steinberg {
@@ -27,6 +29,16 @@ class BaseProcessor : public AudioEffect, public ITimerCallback
 public:
 	BaseProcessor ();
 	~BaseProcessor ();
+
+	// The voice bank (generators -> VoiceBank, VoiceBank.h) is alignas(32), and C++14's plain new
+	// only gives 16 (warning C4316). The bank code uses unaligned loads, so this was never a crash,
+	// but the processor now gets the alignment its members declare. release()'s delete this goes
+	// through the deleting destructor, so it reaches this operator delete too.
+	static void* operator new (size_t n) {
+		if (void* p = _aligned_malloc(n, 32)) return p;
+		throw std::bad_alloc();
+	}
+	static void operator delete (void* p) { _aligned_free(p); }
 
 	tresult PLUGIN_API initialize (FUnknown* context) SMTG_OVERRIDE;
 	tresult PLUGIN_API terminate () SMTG_OVERRIDE;

@@ -79,7 +79,7 @@ public:
 
 
 	inline void update(){
-		m_dFc = m_dFcControl;
+		m_dFc = clampFc(m_dFcControl);
 		g = ((2 / T)*tan((2 * pi*m_dFc)*T / 2))*(T / 2);
 		R = 1.0 / (2.0*m_dQ);
 		m_dAlpha0 = 1.0 / (1.0 + 2.0*R*g + g * g);
@@ -89,7 +89,11 @@ public:
 
 	// Optimization: the voice looks g up in a table built with gFor (the expensive tan()) and sets
 	// it with setG (cheap). Same formulas as update().
-	inline double gFor(double fc) const { return ((2 / T)*tan((2 * pi*fc)*T / 2))*(T / 2); }
+	inline double gFor(double fc) const { fc = clampFc(fc); return ((2 / T)*tan((2 * pi*fc)*T / 2))*(T / 2); }
+	// B-42: below 0.45 x the sample rate. tan() passes pi/2 at Nyquist, so a cutoff above it (the
+	// 18 kHz top at a 22.05 or 32 kHz session) gave a negative or huge g and the filter blew up.
+	// At 44.1 kHz and up the limit is above 18 kHz, so nothing changes there.
+	inline double clampFc(double fc) const { const double top = 0.45 / T; return fc > top ? top : fc; }
 	inline double sampleInterval() const { return T; }
 	inline void setG(double gg) {
 		g = gg;
