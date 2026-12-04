@@ -1099,6 +1099,7 @@ class NVGView : public COpenGLView, public Animation::IAnimationTarget, public R
 		const int DM_TITLE = 13;    // "DONNA MEDINA" title, cut from the original art (dm_title.png, 143x63)
 		const int TRACE_MASK = 14;  // white PCB traces (alpha from blockMap::kTrace), window sized (drawBlockFx)
 		const int DM_LOGO = 15;     // logo (dmlogo_screenres.png, 322x72), drawn over the UI (drawLogo)
+		const int RS_LOGO = 16;     // Rogue Syntax logo on the about screen (rslogo_vector_long_og_caption.png, 345x78)
 		void drawLogo();
 		// the store's name rule (PLUGIN-DEVELOPER-CHECKLIST step 5): a small "TM" sign after
 		// DONNA MEDINA in the logo art, for the logo drawn at x, y, w, h

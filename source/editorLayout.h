@@ -31,13 +31,13 @@ constexpr ImageRect kLogoImg {920, 6, 322, 72};
 
 // About screen (2026-11-18), drawn in code by NVGView::drawMoreInfoWindow over a dark backdrop:
 // a box centred in the window; the close box (#shutWin in vstgui.uidesc: origin 914,66 size 30x24)
-// is its top-right corner of the title bar. The Rogue Syntax and VST logos are cut from
-// dm_about_window.png (source rectangles in that image).
+// is its top-right corner of the title bar. The Rogue Syntax logo is its own image (kRsLogo); the
+// VST logo is cut from dm_about_window.png (source rectangle in that image).
 namespace about {
 constexpr ImageRect kBox {304, 66, 640, 410};
 constexpr float kTitleH = 24.0f;
 constexpr ImageRect kClose {kBox.x + kBox.w - 30, kBox.y, 30, 24};
-constexpr ImageRect kRogueSrc {292, 218, 342, 59};
+constexpr ImageRect kRsLogo {0, 0, 345, 78};  // rslogo_vector_long_og_caption.png (2026-12-04; was cut from the art at 292,218 342x59)
 constexpr ImageRect kVstSrc {696, 217, 163, 62};
 // Links row (website, support mail) and info row (registration, format/build) above the footer.
 // The links, the ABOUT / CREDITS tabs of the title bar and the credits page's wheel scrolling go

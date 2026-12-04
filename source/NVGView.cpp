@@ -748,6 +748,9 @@ no viewindex at 153!*/
 		else if ((*viewListIter).get()->customRSViewName == "dmLogo") {
 			setupPNG(viewListIter, DM_LOGO);
 		}
+		else if ((*viewListIter).get()->customRSViewName == "rsLogo") {
+			setupPNG(viewListIter, RS_LOGO);
+		}
 
 	}
 
@@ -4289,7 +4292,7 @@ no viewindex at 153!*/
 			drawAboutCredits();
 		else {
 		// logo, with a breathing halo
-		float ly = y + kTitleH + 20.0f;
+		float ly = y + kTitleH + 12.0f;  // 20 before 2026-12-04 (room for the taller Rogue Syntax logo)
 		if (images[DM_LOGO] > 0) {
 			const float lw = static_cast<float>(kLogoImg.w), lh = static_cast<float>(kLogoImg.h);
 			const float lx = floorf(cx - lw * 0.5f);
@@ -4313,8 +4316,10 @@ no viewindex at 153!*/
 		for (char& ch : ver) ch = static_cast<char>(toupper(static_cast<unsigned char>(ch)));
 		nvgText(vg, cx, ly + 14.0f, ver.c_str(), NULL);
 
-		// Rogue Syntax and VST logos, cut from the old about art
-		const float rowY = ly + 40.0f;
+		// Rogue Syntax logo (its own image since 2026-12-04, 345x78) and the VST logo, cut from the
+		// old about art, centred on the Rogue Syntax logo's height
+		const float rowY = ly + 36.0f;
+		const float rsW = static_cast<float>(kRsLogo.w), rsH = static_cast<float>(kRsLogo.h);
 		auto cut = [&](const ImageRect& src, float dx, float dy) {
 			if (images[DM_ABOUT_WINDOW] <= 0)
 				return;
@@ -4326,15 +4331,16 @@ no viewindex at 153!*/
 			nvgFill(vg);
 		};
 		const float pad = kPad;
-		cut(kRogueSrc, x + pad, rowY);
-		cut(kVstSrc, x + w - pad - kVstSrc.w, rowY - 1.5f);
+		if (images[RS_LOGO] > 0)
+			drawImageAt(RS_LOGO, x + pad, rowY, rsW, rsH);
+		cut(kVstSrc, x + w - pad - kVstSrc.w, floorf(rowY + (rsH - kVstSrc.h) * 0.5f));
 
 		// description, two paragraphs with a divider between them
 		const float tx = x + pad, tw = w - 2.0f * pad;
-		float ty = rowY + 62.0f + 4.0f;  // 16 before 2026-11-20 (room for the licence and update rows)
+		float ty = rowY + rsH + 5.0f;  // 16 before 2026-11-20 (room for the licence and update rows)
 		nvgFontSize(vg, 11.0f);
 		nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
-		nvgTextLineHeight(vg, 1.35f);
+		nvgTextLineHeight(vg, 1.3f);
 		nvgFillColor(vg, kPink);
 		static const char* const kPara[2] = {
 			"A numerically-controlled oscillator poly synth designed for long, rich plucked sounds, punctuating bass, and FM mayhem.",
@@ -4344,7 +4350,7 @@ no viewindex at 153!*/
 			float b[4];
 			nvgTextBoxBounds(vg, tx, ty, tw, kPara[i], NULL, b);
 			nvgTextBox(vg, tx, ty, tw, kPara[i], NULL);
-			ty = b[3] + 8.0f;
+			ty = b[3] + 6.0f;
 			if (i == 0) {
 				nvgBeginPath(vg);
 				nvgMoveTo(vg, tx, floorf(ty) + 0.5f);
@@ -4352,7 +4358,7 @@ no viewindex at 153!*/
 				nvgStrokeColor(vg, kMag);
 				nvgStrokeWidth(vg, 1.0f);
 				nvgStroke(vg);
-				ty += 9.0f;
+				ty += 7.0f;
 			}
 		}
 		nvgTextLineHeight(vg, 1.0f);
