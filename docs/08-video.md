@@ -12,7 +12,7 @@ release package, and the plugin behaves the same with or without it.
 | Blender test shot (UI capture on a plane, camera push-in) | `video/test01/pushin.py` | test only |
 | Blender importer (layers on planes, data as keyframes, audio) | `video/blender/import_film.py` | step 2, working |
 | Record-for-video (log a DAW export, replay it in the film tool) | `source/videoRecord.*` behind a commented-out `#define`, `film.exe --record` | step 3, working (FL Studio takes 2026-11-24) |
-| The advert (3D scene, light blasts, ambience, time echo, captions, encode) | `video/blender/ad/` (`make_ad.sh`) | ad9 cut, 2026-11-25 |
+| The advert (3D scene, light blasts, ambience, time echo, captions, encode) | `video/blender/ad/` (`make_ad.sh`) | ad11 cut, 2026-12-05 |
 
 Renders go to `video/out/` (ignored by git).
 
@@ -192,9 +192,9 @@ header lists them). The first time: `film` (~25 min), `import`, then `all` (EEVE
 
 | Stage | Script | What it does |
 |---|---|---|
-| film, import | `film.exe --record`, `import_film.py` | flat frames, the DAW screen, and the separate layers the 3D scene stands on |
+| film, import | `film.exe --record`, `import_film.py` | flat frames, the DAW screen, and the separate layers the 3D scene stands on; `--logo dmlogo_big.png` (1656 x 370, same art) replaces the editor's 322 x 72 logo, which was soft in the bar-13 close-up (since ad11) |
 | logo | (in `make_ad.sh`) | the logo SVG's (`dmlogo_large.svg`) embedded bitmaps as `_ImageN.png` |
-| render | `ad2.py` + `ambience.py` | Rogue Syntax open, the plugin in a DAW, camera moves, quick layer "whoomps" with a light blast (bloom + exposure) at each one's peak to hide the 3D-to-flat switch, the Donna Medina logo assembled on the drop (bar 16) and pulsed by the take's notes, Rogue Syntax end. Ambience: stills/clips from `video/sourcestuff` projected on the DAW backdrop and on translucent veils between DAW and plugin (the panel only twice, briefly), camera fog, one glimpse flash |
+| render | `ad2.py` + `ambience.py` | Rogue Syntax open, the plugin in a DAW, camera moves, quick layer "whoomps" with a light blast (bloom + exposure) at each one's peak to hide the 3D-to-flat switch, the Donna Medina logo assembled on the drop (bar 16) and pulsed by the take's notes, Rogue Syntax end. Ambience: stills/clips from `video/sourcestuff` projected on the DAW backdrop and on translucent veils between DAW and plugin (the panel only twice, briefly), camera fog, one glimpse flash. From the drop on, a compositor gamma (`END_GAMMA`, 1.35): the logo's see-through layers blend in linear light and came out washed out (blacks about twice as light as `dmlogo_big.png`); 1.35 matches the art's brightness and black level (since ad11). Rogue Syntax logos: `rs_logos/rslogo_vector_tm_caption.png` (open) and `rslogo_vector_long_tm_caption.png` (end), since ad10 |
 | echo | `echo.py` | time echo (fading, growing ghosts of earlier frames), bar 15 to the bar-16 downbeat |
 | captions | `captions.py`, `capcomp.py` | the feature cards as their own layer (DejaVu Sans Mono, scrambled type-in, glitch-out), added over the frames with a soft shadow; no 3D re-render |
 | encode | `encode.py` | frames (caption, echo or render folder per frame) + `video/dm_video_1/soundtrack.mp3` to `NAME.mp4` |

@@ -281,8 +281,13 @@ ex = ng.nodes.new('CompositorNodeExposure')
 lift = ng.nodes.new('ShaderNodeMix'); lift.data_type = 'RGBA'; lift.blend_type = 'ADD'
 lift.inputs['B'].default_value = (0.35, 0.75, 1.0, 1.0)   # A/B sockets of the RGBA variant
 ng.links.new(rl.outputs['Image'], gl.inputs['Image']); ng.links.new(gl.outputs['Image'], ex.inputs['Image'])
-ng.links.new(ex.outputs['Image'], lift.inputs['A']); ng.links.new(lift.outputs['Result'], go.inputs[0])
+ng.links.new(ex.outputs['Image'], lift.inputs['A'])
+# from the drop on, a gamma on the whole frame: the logo's see-through layers blend in linear light,
+# which lifts its darks and thins its colours against the art (END_GAMMA 1.35 matches dmlogo_big.png)
+gam = ng.nodes.new('ShaderNodeGamma')   # Blender 5's compositor gamma
+ng.links.new(lift.outputs['Result'], gam.inputs['Color']); ng.links.new(gam.outputs['Color'], go.inputs[0])
 def keyin(sock, fr, v): sock.default_value = v; sock.keyframe_insert('default_value', frame=fr)
+keyin(gam.inputs['Gamma'], 1, 1.0); keyin(gam.inputs['Gamma'], D - 1, 1.0); keyin(gam.inputs['Gamma'], D, float(env.get('END_GAMMA', '1.35')))
 # light blasts: build through the whoomp's return, peak for 2 frames as the layers land (f+24, the swap
 # to the flat plane at f+25), then fall away fast
 for f, a in BLASTS:

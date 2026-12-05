@@ -20,7 +20,7 @@ case $STAGE in still|render|all) : "${TAKE7:?set TAKE7 to the .rsrec take}";; es
 case $STAGE in captions|all) : "${DEJAVU:?set DEJAVU to the DejaVu Sans Mono folder}";; esac
 export FONT=${FONT:-C:/Windows/Fonts/HarmonyOS_Sans_SC_Regular.ttf} SAMPLES=${SAMPLES:-32} TAKE7
 export FLAT_DIR="$FO/ad2_flat/all" DAW_DIR="$FO/ad2_daw/screen" LOGO_DIR="$FO/ad_logo" SVG="$P/dmlogo_large.svg"
-export RS_OPEN="$P/rs_logos/rslogo_vector_og.png" RS_END="$P/rs_logos/rslogo_vector_long_og.png"
+export RS_OPEN="$P/rs_logos/rslogo_vector_tm_caption.png" RS_END="$P/rs_logos/rslogo_vector_long_tm_caption.png"
 export AMBIENCE="$A/ambience.py"
 export PROJ_IMAGES="$SRC/Agent Image - Gothic crypt corridor on a 1960s horror studio soundstage_ painted-backdrop theatrical.png;$SRC/Agent Video - Extremely slow_ steady lateral drift to the right across the abandoned gothic throne r.mp4;$SRC/Agent Video - Extremely slow_ steady push-in and slight drift to the left toward the harpsichord in.mp4"
 export GLIMPSE="$SRC/Agent Video - Extremely slow_ steady push-in and slight drift to the left toward the harpsichord in.mp4"
@@ -29,9 +29,10 @@ R="$FO/${NAME}_render"; E="$FO/${NAME}_echo"; C="$FO/${NAME}_cap"
 FILM=./video/film/bin/film.exe
 
 film() {     # ~25 min: flat layers, the DAW screen, and the separate layers the 3D scene is built from
-  $FILM --record "$TAKE" --fps 30 --scale 3 --layers all --out video/out/film/ad2_flat
-  $FILM --record "$TAKE" --fps 30 --scale 2 --screen daw --window off-right --out video/out/film/ad2_daw
-  $FILM --record "$TAKE" --fps 30 --scale 3 --out video/out/film/ad2_layers
+  # --logo: the logo from dmlogo_big.png (1656 px wide), sharp in the bar-13 close-up
+  $FILM --record "$TAKE" --fps 30 --scale 3 --logo "$P/dmlogo_big.png" --layers all --out video/out/film/ad2_flat
+  $FILM --record "$TAKE" --fps 30 --scale 2 --logo "$P/dmlogo_big.png" --screen daw --window off-right --out video/out/film/ad2_daw
+  $FILM --record "$TAKE" --fps 30 --scale 3 --logo "$P/dmlogo_big.png" --out video/out/film/ad2_layers
 }
 import_() { "$BL" -b --factory-startup -P video/blender/import_film.py -- video/out/film/ad2_layers --gap 0.001 \
               --save video/out/film/ad2_layers/import.blend; }

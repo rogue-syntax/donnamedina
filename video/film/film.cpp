@@ -80,6 +80,7 @@ const LayerDef kLayers[] = {
 
 struct Options {
 	std::wstring midi, record, out, presetFile;
+	std::wstring logoFile;  // --logo: a bigger copy of the editor's logo art
 	bool offline = false;  // --offline: process in offline mode (a recording build then records a take)
 	int block = 256;       // --block: MIDI block size (a take keeps the host's)
 	bool dawScreen = false;  // --screen daw: the editor in a made-up DAW, one 1920x1080 picture (dawScreen.h)
@@ -109,6 +110,8 @@ void usage() {
 	    "  --scale S             editor scale, 1..4 (default 2: 2496 x 1084)\n"
 	    "  --preset NAME         a factory preset (default the first)\n"
 	    "  --preset-file FILE    a .vstpreset file\n"
+	    "  --logo FILE           draw the logo from this PNG (same art, more pixels; the editor's\n"
+	    "                        322x72 one is soft in close-ups at --scale 3)\n"
 	    "  --track N, --channel N  only this track (0 = first) / MIDI channel (1..16)\n"
 	    "  --start SEC, --end SEC  the part to film (default: the whole file plus --tail)\n"
 	    "  --tail SEC            after the last MIDI event (default 1)\n"
@@ -138,6 +141,7 @@ bool parseArgs(int argc, wchar_t** argv, Options& o) {
 		else if (a == L"--scale") o.scale = _wtof(next().c_str());
 		else if (a == L"--preset") o.presetName = narrow(next());
 		else if (a == L"--preset-file") o.presetFile = next();
+		else if (a == L"--logo") o.logoFile = next();
 		else if (a == L"--track") o.track = _wtoi(next().c_str());
 		else if (a == L"--channel") o.channel = _wtoi(next().c_str()) - 1;
 		else if (a == L"--start") o.start = _wtof(next().c_str());
@@ -567,6 +571,22 @@ int wmain(int argc, wchar_t** argv) {
 	// first frame does), or its state at frame 0 depends on how often the editor drew while opening.
 	nv->targDisplayTxt.clear();
 	nv->targValueTxt.clear();
+	// --logo: swap the logo image for a bigger copy of the same art (mipmapped: drawn smaller than
+	// its size). The plugin is unchanged; this is the film tool's own copy of the editor.
+	if (!opt.logoFile.empty()) {
+		FILE* f = _wfopen(opt.logoFile.c_str(), L"rb");
+		std::vector<unsigned char> png;
+		if (f) {
+			std::fseek(f, 0, SEEK_END); png.resize(size_t(std::ftell(f))); std::fseek(f, 0, SEEK_SET);
+			png.resize(std::fread(png.data(), 1, png.size(), f)); std::fclose(f);
+		}
+		const int img = png.empty() ? 0 : nvgCreateImageMem(nv->vg, NVG_IMAGE_GENERATE_MIPMAPS, png.data(), int(png.size()));
+		if (img <= 0) { std::printf("cannot load the logo %s\n", narrow(opt.logoFile).c_str()); return 1; }
+		if (nv->images[nv->DM_LOGO] > 0) nvgDeleteImage(nv->vg, nv->images[nv->DM_LOGO]);
+		nv->images[nv->DM_LOGO] = img;
+		int lw = 0, lh = 0; nvgImageSize(nv->vg, img, &lw, &lh);
+		std::printf("logo: %s (%d x %d)\n", narrow(opt.logoFile).c_str(), lw, lh);
+	}
 	std::srand(1);  // the readout's letter scramble uses rand()
 
 	// ---- off-screen framebuffer at the chosen scale ----
