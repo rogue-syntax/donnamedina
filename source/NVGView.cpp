@@ -1134,7 +1134,10 @@ no viewindex at 153!*/
 		viewMapKeys.clear();
 		*/
 
-		removeAnimation("XRotation");
+		if (frameTimer) {
+			frameTimer->stop();
+			frameTimer = nullptr;
+		}
 		for (int i = 0; i < 3; i++) {
 			RDrawVector[i].clear();
 		}
@@ -1173,14 +1176,34 @@ no viewindex at 153!*/
 
 			}
 			if (state == false){
-				//draw loop dependent on this
+				// the draw loop: the frame clock (frameTimer, NVGView.h) asks for every frame. (The
+				// remember() that stood here went with the old XRotation animation: the animator took
+				// that reference and forget()s its target when the animation is removed.)
 				killThread();
-				remember();
-				addAnimation("XRotation", this, new Animation::RepeatTimingFunction(new Animation::LinearTimingFunction(4000), -1, false));
-				
+				if (!frameTimer) {
+					frameDue = std::chrono::steady_clock::now();
+					frameTimer = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer*) { onFrameTick(); }, kFrameTickMs);
+				}
+
 			}
 		}
 		useThread = state;
+	}
+
+	// Frame clock tick (every kFrameTickMs, really every ~10-16 ms): ask for a frame once its slot on
+	// the 1/30 s grid has come. A tick up to 3 ms early counts, so ticks of 15.6 ms (Windows'
+	// default timer resolution) give a frame every second tick (32 frames/s) instead of every third.
+	// After a stall (host busy, window dragged) the grid restarts from now instead of catching up.
+	void NVGView::onFrameTick() {
+		using namespace std::chrono;
+		const auto now = steady_clock::now();
+		if (now + milliseconds(3) < frameDue)
+			return;
+		const auto period = duration_cast<steady_clock::duration>(duration<double>(kFramePeriodS));
+		frameDue += period;
+		if (frameDue < now)
+			frameDue = now + period;
+		invalid();
 	}
 
 	void NVGView::platformOpenGLViewCreated() {
@@ -1215,6 +1238,10 @@ no viewindex at 153!*/
 
 		killThread();
 		removeAllAnimations();
+		if (frameTimer) {
+			frameTimer->stop();
+			frameTimer = nullptr;
+		}
 	}
 
 	void NVGView::platformOpenGLViewSizeChanged() {
@@ -1425,8 +1452,9 @@ no viewindex at 153!*/
 			if (frameBegun)
 				nvgCancelFrame(vg);
 		}
-		invalid();
-		//}
+		// No invalid() here (removed 2026-12-04): it ran inside WM_PAINT, before DefWindowProc's
+		// BeginPaint/EndPaint, which validated it away, so it never caused a frame. The frames come
+		// from the frame clock (frameTimer, started in setThreaded).
 	}
 
 	// One step of the frame-based animations and the frame time (knob trails). Once per frame, before
@@ -1440,21 +1468,28 @@ no viewindex at 153!*/
 			lastFrameTime = now;
 			lastFrameValid = true;
 		}
-		for (int i = 0; i < static_cast<int>(animationReel.size()); i++) {
-			// B-33: an animation for a control without a view: drop it instead of dereferencing null
-			if (!viewAt(animationReel[i].controlIdx))
-				animationReel[i].animState = 1;
+		// B-35: the step-based animations run kAnimStepHz steps a second, whatever the frame rate
+		// (frameDt is at most 0.1 s, so at most 4 steps)
+		animStepAcc += frameDt * kAnimStepHz;
+		animSteps = static_cast<int>(animStepAcc);
+		animStepAcc -= animSteps;
+		for (int s = 0; s < animSteps; s++) {
+			for (int i = 0; i < static_cast<int>(animationReel.size()); i++) {
+				// B-33: an animation for a control without a view: drop it instead of dereferencing null
+				if (!viewAt(animationReel[i].controlIdx))
+					animationReel[i].animState = 1;
 
-			if (animationReel[i].animState == 0) {//if index 2 (is playing) is zero, play, but set is playing to one from animation function if ended.
-				animationReel[i].animState = (this->*nvgAnimations[animationReel[i].animName])(viewIndex[animationReel[i].controlIdx]);
+				if (animationReel[i].animState == 0) {//if index 2 (is playing) is zero, play, but set is playing to one from animation function if ended.
+					animationReel[i].animState = (this->*nvgAnimations[animationReel[i].animName])(viewIndex[animationReel[i].controlIdx]);
 
-			}if (animationReel[i].animState == 1) {
-				animationReel.erase(animationReel.begin() + i);
-				i--;  // the next element moved into slot i
+				}if (animationReel[i].animState == 1) {
+					animationReel.erase(animationReel.begin() + i);
+					i--;  // the next element moved into slot i
+				}
 			}
-		}
-		if (stepCtrlSelectAnim.animState == 0 && viewAt(stepCtrlSelectAnim.controlIdx)) {
-			(this->*nvgAnimations[stepCtrlSelectAnim.animName])(viewIndex[stepCtrlSelectAnim.controlIdx]);
+			if (stepCtrlSelectAnim.animState == 0 && viewAt(stepCtrlSelectAnim.controlIdx)) {
+				(this->*nvgAnimations[stepCtrlSelectAnim.animName])(viewIndex[stepCtrlSelectAnim.controlIdx]);
+			}
 		}
 	}
 
@@ -2853,8 +2888,10 @@ no viewindex at 153!*/
 	void NVGView::drawCtrlValueOutput() {
 
 	
-		targDisplayTxt.processText();
-		targValueTxt.processText();
+		for (int s = 0; s < animSteps; s++) {  // B-35: kAnimStepHz steps a second (advanceFrame)
+			targDisplayTxt.processText();
+			targValueTxt.processText();
+		}
 
 		// Name and value in the two CONTROL slots of the right column (drawRightColumn).
 		using namespace ::editorLayout::column;

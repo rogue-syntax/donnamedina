@@ -13,6 +13,7 @@
 #include "lfoShape.h"
 #include "constants.h"
 #include <time.h> 
+#include "vstgui/lib/cvstguitimer.h"
 #include "vstgui/lib/controls/ccontrol.h"
 #include "vstgui/lib/controls/icontrollistener.h"
 #include <string>
@@ -747,6 +748,14 @@ class NVGView : public COpenGLView, public Animation::IAnimationTarget, public R
 		float knobLag[1000] = {};          // trail: each knob's lagging value
 		bool knobLagValid[1000] = {};
 		float frameDt = 0.0f;              // seconds since the previous frame (0..0.1)
+		// B-35 (2026-12-04): the older animations (animationReel blinks and glows, the step-target
+		// select, the CONTROL text effect) move a fixed amount per step. They ran one step per
+		// frame, so their speed followed the frame rate. Now they run kAnimStepHz steps a second
+		// whatever the frame rate: animSteps per frame (0..4), from frameDt. 40 is the rate they had
+		// (and were tuned at) under the old frame clock.
+		static constexpr double kAnimStepHz = 40.0;
+		double animStepAcc = 0.0;
+		int animSteps = 0;
 		std::chrono::steady_clock::time_point lastFrameTime;
 		bool lastFrameValid = false;
 		// STEP CTRL TARGET: the dial (letters A..H around a knob) and the letters under the controls
@@ -1223,6 +1232,19 @@ class NVGView : public COpenGLView, public Animation::IAnimationTarget, public R
 		float zRotation;
 
 		bool useThread;
+
+		// The editor's frame clock (2026-12-04): asks for 30 frames a second (invalid()). It
+		// replaces a VSTGUI animation ("XRotation", repeating forever) whose timer asked for 60 Hz
+		// and gave whatever Windows' timers made of that (40 frames/s here). 30 frames/s is even
+		// on 60 Hz screens (each frame shown for two refreshes) and about a quarter less CPU.
+		// Windows rounds a timer's interval coarsely (33 ms gave 47 ms, 21 frames/s; 16 ms gave 25),
+		// so the timer ticks often (kFrameTickMs) and a frame is asked for when its time on a steady
+		// clock has come (frameDue, a fixed 1/30 s grid, so the rate doesn't drift).
+		static constexpr uint32_t kFrameTickMs = 10;
+		static constexpr double kFramePeriodS = 1.0 / 30.0;
+		VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> frameTimer;
+		std::chrono::steady_clock::time_point frameDue;
+		void onFrameTick();
 
 		void drawOGL();
 		//sf::Thread* thread;

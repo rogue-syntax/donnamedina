@@ -223,9 +223,6 @@
     <ClCompile Include="source\CLFOscillator.cpp">
       <Filter>Source Files\SynthCore</Filter>
     </ClCompile>
-    <ClCompile Include="source\GLShader.cpp">
-      <Filter>Source Files\VSTSource</Filter>
-    </ClCompile>
     <ClCompile Include="source\constants.cpp">
       <Filter>Source Files\VSTSource</Filter>
     </ClCompile>

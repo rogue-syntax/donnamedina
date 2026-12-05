@@ -222,7 +222,6 @@ if errorlevel 1 (echo Deploy failed: could not copy to $(CommonProgramW6432)\VST
     <ClCompile Include="..\..\..\..\..\vstgui4\vstgui\vstgui_win32.cpp" />
     <ClCompile Include="source\CLFOscillator.cpp" />
     <ClCompile Include="source\constants.cpp" />
-    <ClCompile Include="source\GLShader.cpp" />
     <ClCompile Include="source\NVGViewController.cpp" />
     <ClCompile Include="source\CParamSmooth.cpp" />
     <ClCompile Include="source\DCA.cpp" />
